@@ -245,7 +245,7 @@
 
           <div class="mt-3.5 mb-3 flex items-center justify-between gap-2 px-1 relative z-10">
             <div class="min-w-0">
-              <p class="text-[11px] uppercase tracking-widest text-cyan-100/75 font-bold">Balance disponible</p>
+              <p class="text-[11px] uppercase tracking-widest text-cyan-100/75 font-bold">Balance actual</p>
               <div id="heroBalance" class="text-[28px] font-extrabold tracking-tight leading-tight mt-0.5 truncate">—</div>
               <p id="heroTodaySpent" class="text-[11px] text-cyan-100/80 mt-0.5 font-medium">—</p>
             </div>
@@ -1288,6 +1288,7 @@
         state.settings = data.settings;
         state.transactions = data.transactions;
         state.debts = data.debts;
+        state.debtEditing = data.debtEditing === true;
         document.getElementById('openDebt').hidden = !Array.isArray(data.debts);
         state.outings = data.outings || { weekly: [], overrides: {} };
         if (Array.isArray(data.recurring)) state.recurring = data.recurring;
@@ -1679,7 +1680,7 @@
 
         const saved = monthTx.filter(t => t.type === 'saving').reduce((sum, t) => sum + Number(t.amount), 0);
         const reservedDebt = renderDebtList();
-        const balance = effIncome - totalExp - saved - reservedDebt;
+        const balance = effIncome - totalExp - saved;
         const capPct = maxCap > 0 ? (totalExp / maxCap) * 100 : 0;
         const capLabel = Math.floor(capPct);
         const remCap = maxCap - totalExp;
@@ -2192,13 +2193,13 @@
       const debtEl = id => document.getElementById(id);
       let selectedDebtId;
       let debtAction;
-      function openDebtForm(action, id) {
+      function openDebtForm(action, id, debt) {
         if (pending || !ready) return;
         debtAction = action;
         selectedDebtId = id || 'debt-' + crypto.randomUUID();
-        const create = action === 'create';
+        const create = action !== 'pay';
         debtEl('debtForm').reset();
-        debtEl('debtTitle').textContent = create ? 'Préstamo o deuda' : 'Registrar pago de deuda';
+        debtEl('debtTitle').textContent = action === 'edit' ? 'Editar deuda' : create ? 'Préstamo o deuda' : 'Registrar pago de deuda';
         debtEl('debtCreateFields').hidden = !create;
         debtEl('debtPerson').disabled = !create;
         debtEl('debtAmount').disabled = !create;
@@ -2207,6 +2208,13 @@
         debtEl('debtDate').value = create ? '' : getTodayIso();
         debtEl('debtStatus').textContent = '';
         debtEl('debtSubmit').textContent = create ? 'Guardar deuda' : 'Confirmar pago';
+        debtEl('debtType').disabled = action === 'edit';
+        if (debt) {
+          debtEl('debtType').value = 'owed';
+          debtEl('debtPerson').value = debt.person;
+          debtEl('debtAmount').value = debt.amount;
+          debtEl('debtDate').value = debt.due;
+        }
         updateDebtHint();
         debtEl('debtModal').showModal();
       }
@@ -2237,7 +2245,31 @@
           button.type = 'button';
           button.textContent = 'Marcar como pagado';
           button.addEventListener('click', () => openDebtForm('pay', debt.id));
-          row.append(detail, button);
+          const actions = document.createElement('div');
+          actions.className = 'flex flex-wrap gap-2 justify-end';
+          actions.append(button);
+          if (!debt.received && state.debtEditing) {
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'border rounded-xl px-3 py-2 text-xs font-bold';
+            edit.textContent = 'Editar';
+            edit.addEventListener('click', () => openDebtForm('edit', debt.id, debt));
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = edit.className;
+            remove.textContent = 'Eliminar';
+            remove.addEventListener('click', () => {
+              if (pending || !ready) return;
+              openConfirm('Eliminar deuda', '¿Quitar la deuda de ' + debt.person + ' de próximos pagos?', () => {
+                callServer('finanzasDebt', [{action: 'delete', id: debt.id}, monthKey()], data => {
+                  applyMonth(data);
+                  showToast('Deuda eliminada');
+                }, message => showToast(message, 'warn'));
+              });
+            });
+            actions.append(edit, remove);
+          }
+          row.append(detail, actions);
           return row;
         }));
         return reserve;
@@ -2255,11 +2287,11 @@
         const action = debtAction;
         const id = selectedDebtId;
         const date = debtEl('debtDate').value;
-        const input = action === 'create'
+        const input = action !== 'pay'
           ? {action, id, due: date, person: debtEl('debtPerson').value.trim(),
             amount: Number(debtEl('debtAmount').value), received: debtEl('debtType').value === 'received'}
           : {action, id, paid: date};
-        if (action === 'create' && !input.person) {
+        if (action !== 'pay' && !input.person) {
           debtEl('debtStatus').textContent = 'Escribe a quién le debes.';
           debtEl('debtPerson').focus();
           return;
@@ -2271,7 +2303,7 @@
           enable();
           debtEl('debtModal').close();
           applyMonth(data);
-          showToast(action === 'create' ? 'Deuda guardada' : 'Pago registrado');
+          showToast(action === 'pay' ? 'Pago registrado' : 'Deuda guardada');
         }, message => {
           enable();
           debtEl('debtStatus').textContent = message;
