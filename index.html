@@ -26,6 +26,7 @@
     #pwaLogin h1 { font-size:1.5rem; font-weight:700; }
     #pwaTokenSettings { margin: 1rem auto; display:block; color:#245e73; text-decoration:underline; }
     #pwaTokenSettings[hidden], #pwaLogin[hidden], .app-shell[hidden] { display:none !important; }
+   #txPanel, #debtPanel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease; } #txPanel > div, #debtPanel > div { overflow: hidden; min-height: 0; } #txSection[data-expanded="true"] #txPanel, #debtUpcoming[data-expanded="true"] #debtPanel { grid-template-rows: 1fr; opacity: 1; } #txToggleChev, #debtToggleChev { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); } #txSection[data-expanded="true"] #txToggleChev, #debtUpcoming[data-expanded="true"] #debtToggleChev { transform: rotate(180deg); }
     #appSplash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: radial-gradient(circle at 50% 34%, #08546b 0%, #003e51 54%, #002834 100%); padding: calc(24px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); color: #fff; text-align: center; opacity: 1; transition: opacity 280ms ease, visibility 280ms ease; }
   #appSplash.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-spacer { flex: 1; }
@@ -401,16 +402,10 @@
           </div>
         </section>
 
-        <section id="debtUpcoming" class="stitch-glass rounded-2xl p-4 space-y-3" hidden>
-          <h2 class="text-sm font-extrabold">Próximos pagos</h2>
-          <p id="debtReserveLabel" class="text-sm text-slate-600"></p>
-          <div id="debtList" class="space-y-3"></div>
-        </section>
+        <section id="debtUpcoming" class="stitch-glass rounded-2xl p-4" data-expanded="false" hidden><button id="debtToggle" type="button" class="w-full flex items-center justify-between gap-3 text-left" aria-expanded="false" aria-controls="debtPanel"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><h2 class="text-sm font-extrabold text-[#191c1e]">Próximos pagos</h2><span id="debtCountBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#eceef0] text-[#525a5e]">0 pendientes</span></div><p id="debtReserveLabel" class="mt-0.5 text-xs text-slate-600"></p></div><span id="debtToggleChev" class="ms-icon text-[20px] text-[#525a5e] shrink-0" aria-hidden="true"><svg viewBox="0 -960 960 960"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></svg></span></button><div id="debtPanel"><div class="pt-3"><div id="debtList" class="space-y-3"></div></div></div></section>
 
         <!-- Movimientos with Stitch Pill Filter Tabs -->
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between px-0.5">
-            <h2 class="text-sm font-extrabold text-[#191c1e]">Movimientos</h2>
+        <section id="txSection" class="stitch-glass rounded-2xl p-4" data-expanded="false"><button id="txToggle" type="button" class="w-full flex items-center justify-between gap-3 text-left" aria-expanded="false" aria-controls="txPanel"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><h2 class="text-sm font-extrabold text-[#191c1e]">Movimientos</h2><span id="txCountBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#eceef0] text-[#525a5e]">0</span></div><p id="txSummaryLabel" class="mt-0.5 text-xs text-slate-600"></p></div><span id="txToggleChev" class="ms-icon text-[20px] text-[#525a5e] shrink-0" aria-hidden="true"><svg viewBox="0 -960 960 960"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></svg></span></button><div id="txPanel"><div class="pt-3 space-y-2.5"><div>
             <select id="filterType" class="sr-only" aria-label="Filtrar movimientos">
               <option value="ALL">Todos</option>
               <option value="expense">Egresos</option>
@@ -429,9 +424,7 @@
           <div id="txListEmpty" class="hidden py-8 text-center stitch-glass rounded-2xl">
             <p class="text-sm font-bold text-slate-600">Sin movimientos este mes</p>
             <p class="text-xs text-slate-600 mt-1">Toca el botón central <strong>+</strong> para registrar tu primer gasto.</p>
-          </div>
-        </div>
-      </section>
+          </div></div></div></section></section>
 
       <!-- TAB 2: RESUMEN / GRÁFICOS (Stitch + Data Viz UI Design) -->
       <section id="tabResumen" class="hidden px-4 pt-4 space-y-4">
@@ -1918,11 +1911,11 @@
         }).join('');
       }
 
-      function renderTxList(monthTx) {
+      let txExpanded = false; document.getElementById('txToggle').addEventListener('click', () => { txExpanded = !txExpanded; document.getElementById('txSection').dataset.expanded = String(txExpanded); document.getElementById('txToggle').setAttribute('aria-expanded', String(txExpanded)); }); function renderTxList(monthTx) {
         const fType = document.getElementById('filterType').value;
         const filtered = monthTx.filter(t => fType === 'ALL' || t.type === fType);
         const container = document.getElementById('txListContainer');
-        const empty = document.getElementById('txListEmpty');
+        const empty = document.getElementById('txListEmpty'); const txBadge = document.getElementById('txCountBadge'); const txSummary = document.getElementById('txSummaryLabel'); if (txBadge) txBadge.textContent = String(filtered.length); if (txSummary) txSummary.textContent = monthTx.length ? `${monthTx.length} en el mes` : 'Sin movimientos este mes';
 
         if (filtered.length === 0) {
           container.innerHTML = '';
@@ -2260,7 +2253,7 @@
         debtEl('debtSubmit').textContent = create ? 'Guardar deuda' : 'Confirmar pago';
         debtEl('debtType').disabled = action === 'edit';
         if (debt) {
-          debtEl('debtType').value = 'owed';
+          debtEl('debtType').value = debt.received ? 'received' : 'owed';
           debtEl('debtPerson').value = debt.person;
           debtEl('debtAmount').value = debt.amount;
           debtEl('debtDate').value = debt.due;
@@ -2273,7 +2266,7 @@
           ? 'El monto se suma al saldo del mes en que recibiste el dinero.'
           : 'El monto queda pendiente de pago y tu saldo de hoy conserva los ingresos registrados.';
       }
-      function renderDebtList() {
+      let debtExpanded = false; debtEl('debtToggle').addEventListener('click', () => { debtExpanded = !debtExpanded; debtEl('debtUpcoming').dataset.expanded = String(debtExpanded); debtEl('debtToggle').setAttribute('aria-expanded', String(debtExpanded)); }); function renderDebtList() {
         const current = getTodayIso();
         const selected = monthKey();
         const live = (state.debts || []).filter(debt => !debt.paid && debt.created.slice(0, 7) <= selected);
@@ -2283,7 +2276,7 @@
         const upcoming = selected === current.slice(0, 7) ? live : due;
         upcoming.sort((a, b) => a.due.localeCompare(b.due));
         debtEl('debtUpcoming').hidden = !upcoming.length;
-        debtEl('debtReserveLabel').textContent = reserve ? fmtMoney(reserve) + ' reservados este mes' : '';
+        debtEl('debtCountBadge').textContent = upcoming.length + (upcoming.length === 1 ? ' pendiente' : ' pendientes'); debtEl('debtReserveLabel').textContent = reserve ? fmtMoney(reserve) + ' reservados este mes' : '';
         debtEl('debtList').replaceChildren(...upcoming.map(debt => {
           const row = document.createElement('div');
           row.className = 'flex items-center justify-between gap-3';
@@ -2298,15 +2291,7 @@
           const actions = document.createElement('div');
           actions.className = 'flex flex-wrap gap-2 justify-end';
           actions.append(button);
-          if (!debt.received && state.debtEditing) {
-            const edit = document.createElement('button');
-            edit.type = 'button';
-            edit.className = 'border rounded-xl px-3 py-2 text-xs font-bold';
-            edit.textContent = 'Editar';
-            edit.addEventListener('click', () => openDebtForm('edit', debt.id, debt));
-            const remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = edit.className;
+          if (state.debtEditing) { const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'w-10 h-10 rounded-xl border border-slate-200/90 text-[#215368] inline-flex items-center justify-center shrink-0'; edit.setAttribute('aria-label', 'Editar pago'); edit.innerHTML = '<svg class="w-4 h-4" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z"/></svg>'; edit.addEventListener('click', () => openDebtForm('edit', debt.id, debt)); actions.append(edit); } if (!debt.received && state.debtEditing) { const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'border rounded-xl px-3 py-2 text-xs font-bold';
             remove.textContent = 'Eliminar';
             remove.addEventListener('click', () => {
               if (pending || !ready) return;
@@ -2317,7 +2302,7 @@
                 }, message => showToast(message, 'warn'));
               });
             });
-            actions.append(edit, remove);
+            actions.append(remove);
           }
           row.append(detail, actions);
           return row;
