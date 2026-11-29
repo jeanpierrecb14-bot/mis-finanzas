@@ -1,4 +1,4 @@
-const CACHE = 'mis-finanzas-pwa-v5';
+const CACHE = 'mis-finanzas-pwa-v6';
 const SHELL = new URL('./index.html', self.location.href).href;
 const ASSETS = ['./manifest.json', './brand-192.png', './brand-512.png', './brand-maskable-512.png']
   .map(path => new URL(path, self.location.href).href);
