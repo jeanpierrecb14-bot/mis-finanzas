@@ -1389,7 +1389,20 @@
         return ['year', 'month', 'day'].map(type => fields.find(field => field.type === type).value).join('-');
       }
 
-      function getDefaultDate() {
+      function getNextMonthKey(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    function isPaydayBridgeMonth(mKey, todayIso) {
+      const curYm = todayIso.slice(0, 7);
+      const y = Number(todayIso.slice(0, 4));
+      const m = Number(todayIso.slice(5, 7));
+      const lastDay = new Date(y, m, 0).getDate();
+      return Number(todayIso.slice(8)) === lastDay && mKey === getNextMonthKey(curYm);
+    }
+
+    function getDefaultDate() {
         const day = getTodayIso();
         return day.startsWith(monthKey()) ? day : monthKey() + '-01';
       }
@@ -1548,13 +1561,19 @@
         return '';
       }
 
-      function renderOutingPlan(isCurrentMonth, inputs) {
+      function renderOutingPlan(isCurrentOrFuture, inputs) {
         const card = document.getElementById('dailyBudget');
-        card.hidden = !isCurrentMonth;
-        if (!isCurrentMonth) return;
+        card.hidden = !isCurrentOrFuture;
+        if (!isCurrentOrFuture) return;
 
         const { outings } = state;
-        const dates = Array.from({ length: inputs.daysLeft }, (_, i) => monthKey() + '-' + String(Number(inputs.todayIso.slice(8)) + i).padStart(2, '0'));
+        let dates;
+      if (inputs.isPaydayBridge) {
+        dates = [inputs.todayIso, ...Array.from({ length: inputs.daysInMonth }, (_, i) => monthKey() + '-' + String(i + 1).padStart(2, '0'))];
+      } else {
+        const startDay = inputs.isFutureMonth ? 1 : Number(inputs.todayIso.slice(8));
+        dates = Array.from({ length: inputs.daysLeft }, (_, i) => monthKey() + '-' + String(startDay + i).padStart(2, '0'));
+      }
         const plan = weightedDailyPlan({ ...inputs, dates, outings });
         const left = document.getElementById('dailyLeft');
         const detail = document.getElementById('dailyDetail');
@@ -1567,7 +1586,10 @@
           if (leftSuffix) leftSuffix.hidden = true;
         } else {
           left.textContent = fmtMoney(plan.left);
-          if (leftSuffix) leftSuffix.hidden = false;
+          if (leftSuffix) {
+          leftSuffix.hidden = false;
+          leftSuffix.textContent = (inputs.isFutureMonth && !inputs.isPaydayBridge) ? 'por día' : 'para hoy';
+        }
         }
 
         const todayCap = plan.days[0] && plan.days[0].amount !== null ? plan.days[0].amount : 0;
@@ -1596,12 +1618,12 @@
           }
         }
 
-        const recNote = plan.reservedUpcoming > 0 ? ` · ${fmtMoney(plan.reservedUpcoming)} fijos reservados` : '';
+        const recNote = plan.reservedUpcoming > 0 ? ` · ${fmtMoney(plan.reservedUpcoming)} reservados` : '';
         const shortNote = plan.left === null
           ? missing
           : plan.over
           ? `Tope de hoy superado · Próximos días: ${fmtMoney(plan.nextDaily || 0)}/día`
-          : `Gastado hoy: ${fmtMoney(inputs.spentToday)} de ${fmtMoney(todayCap)}${recNote}`;
+          : (inputs.isPaydayBridge ? `Ciclo fin de mes (${dates.length} días) · Hoy: ${fmtMoney(inputs.spentToday)} de ${fmtMoney(todayCap)}${recNote}` : (inputs.isFutureMonth ? `Presupuesto diario (${inputs.daysLeft} días)${recNote}` : `Gastado hoy: ${fmtMoney(inputs.spentToday)} de ${fmtMoney(todayCap)}${recNote}`));
         detail.textContent = shortNote;
 
         for (const button of document.querySelectorAll('[data-outing-weekday]')) {
@@ -1723,12 +1745,20 @@
 
         const saved = monthTx.filter(t => t.type === 'saving').reduce((sum, t) => sum + Number(t.amount), 0);
         const reservedDebt = renderDebtList();
-        const balance = effIncome - totalExp - saved;
-        const capPct = maxCap > 0 ? (totalExp / maxCap) * 100 : 0;
-        const capLabel = Math.floor(capPct);
-        const remCap = maxCap - totalExp;
         const todayIso = getTodayIso();
-        const todaySpent = monthTx.filter(t => t.type === 'expense' && t.date === todayIso).reduce((s, t) => s + Number(t.amount), 0);
+      const curMKey = monthKey();
+      const isCurrentMonth = todayIso.startsWith(curMKey);
+      const isFutureMonth = curMKey > todayIso.slice(0, 7);
+      const isPaydayBridge = isPaydayBridgeMonth(curMKey, todayIso);
+      const reservedSave = (isCurrentMonth || isFutureMonth) ? Math.max(saved, goal) : saved;
+      const effectiveCap = maxCap > 0 ? Math.max(0, Math.round((maxCap - reservedDebt) * 100) / 100) : 0;
+      const balance = Math.round((effIncome - totalExp - reservedSave - reservedDebt) * 100) / 100;
+        const capPct = effectiveCap > 0 ? (totalExp / effectiveCap) * 100 : (maxCap > 0 && totalExp > 0 ? 100 : 0);
+        const capLabel = Math.floor(capPct);
+        const remCap = Math.round((effectiveCap - totalExp) * 100) / 100;
+         
+        const todayTargetDate = isPaydayBridge ? (curMKey + '-01') : todayIso;
+      const todaySpent = monthTx.filter(t => t.type === 'expense' && t.date === todayTargetDate).reduce((s, t) => s + Number(t.amount), 0);
 
         const daysInMonth = new Date(state.selectedYear, state.selectedMonth + 1, 0).getDate();
         const daysLeft = todayIso.startsWith(monthKey()) ? daysInMonth - Number(todayIso.slice(8)) + 1 : daysInMonth;
@@ -1747,15 +1777,15 @@
           return sum + recAmtFor(r, mKey);
         }, 0);
 
-        renderOutingPlan(todayIso.startsWith(mKey), {
+        renderOutingPlan(isCurrentMonth || isFutureMonth, {
           income: effIncome, cap: maxCap, goal, saved, spent: totalExp, spentToday: todaySpent,
-          daysLeft, todayIso, daysInMonth, capPct, threshold, upcomingRecurring: upcomingRecurring + reservedDebt
+          daysLeft: isPaydayBridge ? daysInMonth + 1 : daysLeft, todayIso, daysInMonth, capPct, threshold, upcomingRecurring: upcomingRecurring + reservedDebt, isFutureMonth, isPaydayBridge
         });
 
         document.getElementById('heroBalance').textContent = fmtMoney(balance);
-        document.getElementById('heroTodaySpent').textContent = todayIso.startsWith(monthKey()) ? `Hoy gastaste ${fmtMoney(todaySpent)}` : 'Saldo del mes seleccionado';
-        const spendableIncome = Math.max(0, effIncome - saved - reservedDebt);
-        document.getElementById('heroIncomeLabel').textContent = saved > 0 || reservedDebt > 0 ? 'Para gastar' : 'Ingresos';
+        document.getElementById('heroTodaySpent').textContent = (isCurrentMonth || isPaydayBridge) ? `Hoy gastaste ${fmtMoney(todaySpent)}` : 'Saldo del mes seleccionado';
+        const spendableIncome = Math.max(0, Math.round((effIncome - reservedSave - reservedDebt) * 100) / 100);
+        document.getElementById('heroIncomeLabel').textContent = reservedSave > 0 || reservedDebt > 0 ? 'Para gastar' : 'Ingresos';
         document.getElementById('heroIncome').textContent = fmtMoney(spendableIncome);
         document.getElementById('heroExpenses').textContent = fmtMoney(totalExp);
         document.getElementById('resumenTotalBadge').textContent = fmtMoney(totalExp);
@@ -2247,7 +2277,7 @@
         debtEl('debtPerson').disabled = !create;
         debtEl('debtAmount').disabled = !create;
         debtEl('debtDateLabel').textContent = create ? 'Fecha de devolución' : 'Fecha en que pagaste';
-        debtEl('debtDate').max = create ? '' : getTodayIso();
+        const isSelFuture = monthKey() > getTodayIso().slice(0, 7); debtEl('debtDate').max = (create || isSelFuture) ? '' : getTodayIso();
         debtEl('debtDate').value = create ? '' : getTodayIso();
         debtEl('debtStatus').textContent = '';
         debtEl('debtSubmit').textContent = create ? 'Guardar deuda' : 'Confirmar pago';
