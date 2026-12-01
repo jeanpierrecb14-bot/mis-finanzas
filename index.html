@@ -338,7 +338,7 @@
           </div>
         </div>
 
-        <!-- Frosted Animated Piggy-Bank 20% Savings Nudge -->
+        <div class="grid grid-cols-2 gap-2.5"><button id="btnQuickExpense" type="button" class="min-h-[46px] rounded-2xl bg-white border border-orange-200 text-[#9a3412] text-xs font-extrabold shadow-xs">− Registrar gasto</button><button id="btnQuickIncome" type="button" class="min-h-[46px] rounded-2xl bg-[#003e51] text-white text-xs font-extrabold shadow-xs">+ Ingresar sueldo</button></div> <!-- Frosted Animated Piggy-Bank 20% Savings Nudge -->
         <div id="piggyNudgeCard" hidden class="stitch-glass rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-10 h-10 rounded-xl bg-[#ffdcc6] text-[#713700] flex items-center justify-center shrink-0 relative overflow-hidden">
@@ -371,14 +371,14 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <h2 id="dailyHeading" class="text-[11px] font-bold uppercase tracking-wider text-[#525a5e]">Disponible hoy</h2>
-                <span id="dailyPaceBadge" class="hidden px-1.5 py-0.5 rounded-md text-[11px] font-bold"></span>
+                <span id="dailyPaceBadge" hidden class="hidden px-1.5 py-0.5 rounded-md text-[11px] font-bold"></span>
               </div>
               <p class="mt-0.5 flex items-baseline gap-1.5 flex-wrap">
                 <span id="dailyLeft" class="text-xl font-extrabold tracking-tight text-[#003e51]">—</span>
                 <span id="dailyLeftSuffix" class="text-xs font-medium text-[#525a5e]">para hoy</span>
               </p>
             </div>
-            <button id="btnOpenOutings" type="button"
+            <button id="btnOpenOutings" type="button" hidden
               class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#f2f4f6] text-[#003e51] border border-slate-200/80 text-xs font-bold hover:bg-[#a3eff9]/40 transition shrink-0">
               <span class="ms-icon text-[16px]"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="m80-80 200-560 360 360L80-80Zm132-132 282-100-182-182-100 282Zm370-246-42-42 224-224q32-32 77-32t77 32l24 24-42 42-24-24q-14-14-35-14t-35 14L582-458ZM422-618l-42-42 24-24q14-14 14-35t-14-35l-24-24 42-42 24 24q32 32 32 77t-32 77l-24 24Zm80 80-42-42 144-144q14-14 14-35t-14-35l-64-64 42-42 64 64q32 32 32 77t-32 77L502-538Zm160 160-42-42 64-64q32-32 77-32t77 32l64 64-42 42-64-64q-14-14-35-14t-35 14l-64 64Z"/></svg></span>
               <span>Salida</span>
@@ -392,7 +392,7 @@
             <p id="dailyDetail" class="mt-1.5 text-[11px] font-medium text-[#40484c] leading-snug"></p>
           </div>
 
-          <div>
+          <div hidden>
             <div class="flex items-center justify-between mb-1.5">
               <span id="remainingDaysLabel" class="text-[11px] font-bold uppercase tracking-wider text-[#525a5e]">Resto del mes</span>
               <span class="text-[11px] text-[#525a5e]">Toca un día</span>
@@ -692,7 +692,7 @@
             class="w-full py-2.5 px-4 rounded-2xl bg-[#003e51] text-white font-bold text-xs flex items-center justify-center gap-2 hover:bg-[#1f566a] transition">
             <span class="ms-icon text-[17px]"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg></span>
             <span>Exportar mes actual a CSV</span>
-          </button>
+          </button><button id="btnCopyHttpUrl" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white border border-slate-200 text-[#003e51] text-xs font-bold">Copiar URL para HTTP Shortcuts</button>
         </div>
       <button id="pwaTokenSettings" type="button" hidden>Cerrar sesión o cambiar token</button>
       </section>
@@ -2374,7 +2374,7 @@
           debtEl('debtStatus').textContent = message;
         });
       });
-      document.getElementById('btnFabAdd').addEventListener('click', () => openTxModal(null));
+      document.getElementById('btnFabAdd').addEventListener('click', () => openTxModal(null)); document.getElementById('btnQuickExpense').addEventListener('click', () => { openTxModal(null); setFormType('expense'); document.getElementById('txAmount').focus(); }); document.getElementById('btnQuickIncome').addEventListener('click', () => { openTxModal(null); setFormType('income'); document.getElementById('txAmount').focus(); }); document.getElementById('btnCopyHttpUrl').addEventListener('click', () => { navigator.clipboard.writeText(API_URL); showToast('URL HTTP Shortcuts copiada'); });
       document.getElementById('btnCloseTxModal').addEventListener('click', closeTxModal);
       document.getElementById('typeExpenseBtn').addEventListener('click', () => setFormType('expense'));
       document.getElementById('typeIncomeBtn').addEventListener('click', () => setFormType('income'));
